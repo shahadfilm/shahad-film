@@ -551,6 +551,42 @@ form.booking{gap:var(--sp-4);border-radius:var(--radius-lg);padding:var(--sp-6)}
 .toast .t-close{width:var(--touch-min);height:var(--touch-min);min-height:var(--touch-min)}
 .tooltip{font-size:var(--text-sm);line-height:1.5;padding:var(--sp-2) var(--sp-4)}
 @media (prefers-reduced-motion:reduce){.car-dot::before{transition:none}}
+
+/* ============================================================
+   Live preview + clear interactive states
+   Buttons: hover / focus / pressed / disabled / busy.
+   Fields: focus / invalid. Modals: loading + focus handling.
+   ============================================================ */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.btn:active,.filter:active,.chip:active,.social:active,.car-btn:active:not(:disabled),.modal-close:active,.lb-nav:active{transform:translateY(0) scale(.97)}
+.btn[aria-disabled="true"],.btn:disabled,.filter:disabled{opacity:.55;cursor:not-allowed;transform:none;box-shadow:none}
+.btn:focus-visible,.filter:focus-visible,.social:focus-visible,.car-btn:focus-visible,.work:focus-visible,.reel-btn:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 65%,transparent);outline-offset:3px}
+.btn .btn-spinner{display:none;width:1.15rem;height:1.15rem;flex-shrink:0;border-radius:999px;border:2px solid color-mix(in srgb,currentColor 35%,transparent);border-top-color:currentColor;animation:btn-spin .7s linear infinite}
+.btn[aria-busy="true"] .btn-spinner{display:block}
+.btn[aria-busy="true"]{pointer-events:none}
+@keyframes btn-spin{to{transform:rotate(360deg)}}
+.field input[aria-invalid="true"],.field textarea[aria-invalid="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--blush) 55%,var(--surface));box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+.field .field-hint{display:block;margin-top:var(--sp-1);font-size:var(--text-sm);line-height:1.5;color:var(--dim);font-weight:400}
+.wa-preview{border-radius:var(--radius-md);border:1px solid var(--border);background:linear-gradient(160deg,var(--surface),var(--blush));padding:var(--sp-4) var(--sp-5)}
+.wa-preview-label{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--text-sm);font-weight:800;color:var(--teal)}
+.wa-preview-label .live-dot{width:.55rem;height:.55rem;border-radius:999px;background:var(--accent);flex-shrink:0;animation:live-pulse 2s ease-out infinite}
+@keyframes live-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 45%,transparent)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.wa-preview-text{margin-top:var(--sp-2);white-space:pre-line;overflow-wrap:anywhere;line-height:1.9;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:var(--sp-3) var(--sp-4)}
+.wa-preview-text.is-empty{color:var(--dim)}
+.wa-preview-hint{display:block;margin-top:var(--sp-2);font-size:var(--text-sm);line-height:1.6;color:var(--dim)}
+.modal figure img{transition:opacity .35s}
+.modal figure img.is-loading{opacity:.25}
+.modal-loading{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:2.75rem;height:2.75rem;border-radius:999px;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;animation:btn-spin .8s linear infinite;pointer-events:none;display:none;z-index:1}
+.modal.is-loading .modal-loading{display:block}
+.reel-player{position:relative}
+@media (prefers-reduced-motion:reduce){
+  .animate-marquee{animation:none}
+  .btn,.filter,.social,.car-btn,.work img,.reel-btn img,.play-btn,.nav-link::after{transition:none}
+  .btn:hover,.social:hover,.car-btn:hover:not(:disabled){transform:none}
+  .work:hover img,.reel-btn:hover img,.reel-btn:hover .play-btn{transform:none}
+  .btn .btn-spinner,.modal-loading,.wa-preview-label .live-dot{animation:none}
+  .modal figure img{transition:none}
+}
 </style>
 </head>
 <body>
@@ -667,6 +703,7 @@ form.booking{gap:var(--sp-4);border-radius:var(--radius-lg);padding:var(--sp-6)}
         <p class="sec-sub">اضغطي أي صورة لتكبيرها<span class="swipe-hint"><svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12H3m0 0 3-3M3 12l3 3M16 12h5m0 0-3-3m3 3-3 3"/></svg>اسحبي لتصفّح الأعمال</span></p>
       </div>
       <div class="filters" role="group" aria-label="تصفية الأعمال" id="filters"></div>
+      <p class="sr-only" id="works-status" role="status" aria-live="polite"></p>
       <div class="works-grid" id="works-grid" role="region" aria-roledescription="معرض صور" aria-label="معرض أعمال شهد — اسحبي أو استخدمي الأزرار للتنقل"></div>
       <div class="works-controls" id="works-controls">
         <button type="button" class="car-btn" id="car-prev" aria-label="الصورة السابقة" data-tooltip="السابقة">
@@ -768,10 +805,10 @@ form.booking{gap:var(--sp-4);border-radius:var(--radius-lg);padding:var(--sp-6)}
           <form class="booking" id="booking-form" novalidate>
             <div class="form-grid">
               <label class="field"><span>اسمك الكريم *</span>
-                <input id="f-name" type="text" autocomplete="name" placeholder="مثال: نورة محمد" />
+                <input id="f-name" type="text" autocomplete="name" placeholder="مثال: نورة محمد" aria-required="true" />
               </label>
               <label class="field"><span>رقم الجوال (واتساب) *</span>
-                <input id="f-phone" type="tel" dir="ltr" inputmode="tel" autocomplete="tel" placeholder="05xxxxxxxx" />
+                <input id="f-phone" type="tel" dir="ltr" inputmode="tel" autocomplete="tel" placeholder="05xxxxxxxx" aria-required="true" />
               </label>
               <label class="field"><span>تاريخ المناسبة</span>
                 <input id="f-date" type="date" />
@@ -783,8 +820,13 @@ form.booking{gap:var(--sp-4);border-radius:var(--radius-lg);padding:var(--sp-6)}
             <label class="field"><span>تفاصيل إضافية</span>
               <textarea id="f-message" rows="3" placeholder="أخبريني عن يومك، المكان، وأي تفاصيل تحبينها…"></textarea>
             </label>
+            <div class="wa-preview">
+              <span class="wa-preview-label"><span class="live-dot" aria-hidden="true"></span>معاينة رسالتك لشهد</span>
+              <p class="wa-preview-text is-empty" id="wa-preview-text" aria-live="polite">ابدئي بكتابة اسمك، وستظهر هنا الرسالة الجاهزة التي ستفتح في واتساب.</p>
+              <span class="wa-preview-hint">تتحدّث مباشرة أثناء الكتابة — راجعيها قبل الإرسال.</span>
+            </div>
             <p class="form-error" id="form-error" role="alert" hidden></p>
-            <button type="submit" class="btn btn-accent btn-submit">إرسال طلب الحجز عبر واتساب</button>
+            <button type="submit" class="btn btn-accent btn-submit" id="submit-btn"><span class="btn-spinner" aria-hidden="true"></span><span id="submit-label">إرسال طلب الحجز عبر واتساب</span></button>
             <div class="wa-or" aria-hidden="true"><span>أو</span></div>
             <a class="btn btn-wa-alt" href="https://wa.me/966551473306?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%20%D8%B4%D9%87%D8%AF%D8%8C%20%D8%A3%D8%A8%D8%BA%D9%89%20%D8%A3%D8%B3%D8%AA%D9%81%D8%B3%D8%B1%20%D8%B9%D9%86%20%D8%A7%D9%84%D8%AD%D8%AC%D8%B2%20%D9%88%D8%A7%D9%84%D8%AA%D8%B5%D9%88%D9%8A%D8%B1" target="_blank" rel="noreferrer">
               <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
@@ -826,6 +868,7 @@ form.booking{gap:var(--sp-4);border-radius:var(--radius-lg);padding:var(--sp-6)}
 
 <!-- lightbox -->
 <div class="modal" id="lightbox" role="dialog" aria-modal="true" aria-label="صورة من أعمال شهد">
+  <span class="modal-loading" aria-hidden="true"></span>
   <button type="button" class="modal-close" id="lightbox-close" aria-label="إغلاق الصورة">
     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18 M6 6l12 12"/></svg>
   </button>
@@ -853,6 +896,7 @@ form.booking{gap:var(--sp-4);border-radius:var(--radius-lg);padding:var(--sp-6)}
 
 <!-- reel player -->
 <div class="modal" id="reel-modal" role="dialog" aria-modal="true" aria-label="ريل">
+  <span class="modal-loading" aria-hidden="true"></span>
   <button type="button" class="modal-close" id="reel-close" aria-label="إغلاق الريل">
     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18 M6 6l12 12"/></svg>
   </button>
@@ -1037,6 +1081,8 @@ function renderWorks(){
   });
   watchReveals(grid);
   setupCarousel(shown);
+  var status=document.getElementById("works-status");
+  if(status)status.textContent="عرض "+shown.length+" صورة"+(activeCat==="الكل"?" من كل الأعمال":" من قسم "+activeCat);
 }
 
 /* ---- swipeable carousel controls (RTL: next is to the left) ---- */
@@ -1115,6 +1161,26 @@ renderWorks();
   });
 })();
 
+/* ---- modal focus: move in on open, trap Tab, return on close ---- */
+var modalReturnFocus=null;
+function modalFocusIn(modal,firstBtn){
+  modalReturnFocus=document.activeElement;
+  if(firstBtn)firstBtn.focus();
+}
+function modalFocusOut(){
+  if(modalReturnFocus&&document.contains(modalReturnFocus))modalReturnFocus.focus();
+  modalReturnFocus=null;
+}
+document.addEventListener("keydown",function(e){
+  if(e.key!=="Tab")return;
+  var open=document.querySelector(".modal.open");if(!open)return;
+  var focusables=open.querySelectorAll('button:not(:disabled),a[href],video[controls],iframe,[tabindex]:not([tabindex="-1"])');
+  if(!focusables.length)return;
+  var first=focusables[0],last=focusables[focusables.length-1];
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+  else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+});
+
 /* lightbox with morph-from-card (FLIP) */
 var lightbox=document.getElementById("lightbox"),lbImg=document.getElementById("lightbox-img"),
     lbTitle=document.getElementById("lightbox-title"),lbSrc=document.getElementById("lightbox-src"),
@@ -1123,7 +1189,11 @@ var lbList=[],lbIndex=0;
 function setLightbox(i){
   lbIndex=(i+lbList.length)%lbList.length;
   var w=lbList[lbIndex];
+  lbImg.classList.add("is-loading");lightbox.classList.add("is-loading");
+  lbImg.onload=function(){lbImg.classList.remove("is-loading");lightbox.classList.remove("is-loading")};
+  lbImg.onerror=function(){lbImg.classList.remove("is-loading");lightbox.classList.remove("is-loading")};
   lbImg.src=w.img;lbImg.alt=w.title;
+  if(lbImg.complete&&lbImg.naturalWidth>0){lbImg.classList.remove("is-loading");lightbox.classList.remove("is-loading")}
   lbTitle.textContent=w.title+" ("+(lbIndex+1)+" من "+lbList.length+")";
   lbSrc.innerHTML=w.src?' · <a href="'+w.src+'" target="_blank" rel="noreferrer">شوفيها على إنستغرام</a>':"";
   lightbox.setAttribute("aria-label",w.title+" — صورة "+(lbIndex+1)+" من "+lbList.length);
@@ -1132,6 +1202,7 @@ function openLightbox(list,idx,fromImg){
   lbList=list;setLightbox(idx);
   lightbox.classList.add("open");
   document.body.style.overflow="hidden";
+  modalFocusIn(lightbox,document.getElementById("lightbox-close"));
   if(!reduced&&fromImg){
     var from=fromImg.getBoundingClientRect();
     lbFig.style.transition="none";lbFig.style.opacity="0";
@@ -1152,8 +1223,10 @@ function openLightbox(list,idx,fromImg){
   }
 }
 function closeLightbox(){
-  lightbox.classList.remove("open");document.body.style.overflow="";
+  if(!lightbox.classList.contains("open"))return;
+  lightbox.classList.remove("open","is-loading");document.body.style.overflow="";
   lbFig.style.transition="";lbFig.style.transform="";lbFig.style.opacity="";
+  modalFocusOut();
 }
 document.getElementById("lightbox-close").addEventListener("click",closeLightbox);
 lightbox.addEventListener("click",function(e){if(e.target===lightbox)closeLightbox()});
@@ -1183,10 +1256,21 @@ function openReel(r){
       '<a class="reel-ext" href="'+r.url+'" target="_blank" rel="noreferrer">شوفي الريل على إنستغرام</a>'+
       (r.title?'<p class="reel-cap">'+r.title+'</p>':"");
   }
-  reelModal.classList.add("open");document.body.style.overflow="hidden";
+  reelModal.classList.add("open","is-loading");document.body.style.overflow="hidden";
+  modalFocusIn(reelModal,document.getElementById("reel-close"));
+  var media=reelPlayer.querySelector("video,iframe");
+  function reelReady(){reelModal.classList.remove("is-loading")}
+  if(media){
+    media.addEventListener("canplay",reelReady);
+    media.addEventListener("load",reelReady);
+    media.addEventListener("error",reelReady);
+    setTimeout(reelReady,6000); /* never leave the spinner stuck */
+  }else reelReady();
 }
 function closeReel(){
-  reelModal.classList.remove("open");document.body.style.overflow="";reelPlayer.innerHTML="";
+  if(!reelModal.classList.contains("open"))return;
+  reelModal.classList.remove("open","is-loading");document.body.style.overflow="";reelPlayer.innerHTML="";
+  modalFocusOut();
 }
 document.getElementById("reel-close").addEventListener("click",closeReel);
 reelModal.addEventListener("click",function(e){if(e.target===reelModal)closeReel()});
@@ -1249,20 +1333,62 @@ function waText(){
   if(msg)lines.push("تفاصيل إضافية: "+msg);
   return lines.join("\n");
 }
+/* live preview: the exact WhatsApp message, updated as she types */
+var previewText=document.getElementById("wa-preview-text");
+function updatePreview(){
+  if(!previewText)return;
+  var any=["f-name","f-phone","f-date","f-type","f-message"].some(function(id){return fieldVal(id)});
+  if(!any){
+    previewText.textContent="ابدئي بكتابة اسمك، وستظهر هنا الرسالة الجاهزة التي ستفتح في واتساب.";
+    previewText.classList.add("is-empty");
+  }else{
+    previewText.textContent=waText();
+    previewText.classList.remove("is-empty");
+  }
+}
+function markInvalid(id,invalid){
+  var el=document.getElementById(id);
+  if(invalid)el.setAttribute("aria-invalid","true");else el.removeAttribute("aria-invalid");
+}
+["f-name","f-phone","f-date","f-type","f-message"].forEach(function(id){
+  var el=document.getElementById(id);
+  el.addEventListener("input",function(){
+    markInvalid(id,false);
+    if(err&&!err.hidden&&fieldVal("f-name")&&fieldVal("f-phone").length>=7)err.hidden=true;
+    updatePreview();
+  });
+  el.addEventListener("change",updatePreview);
+});
+updatePreview();
+
 form.addEventListener("submit",function(e){
   e.preventDefault();
-  if(!fieldVal("f-name")){err.textContent="اكتبي اسمك أولًا";err.hidden=false;return}
-  if(fieldVal("f-phone").length<7){err.textContent="اكتبي رقم جوال صحيح عشان أتواصل معك";err.hidden=false;return}
+  var nameOk=!!fieldVal("f-name"),phoneOk=fieldVal("f-phone").length>=7;
+  markInvalid("f-name",!nameOk);markInvalid("f-phone",!phoneOk);
+  if(!nameOk||!phoneOk){
+    err.textContent=!nameOk?"اكتبي اسمك أولًا":"اكتبي رقم جوال صحيح عشان أتواصل معك";
+    err.hidden=false;
+    document.getElementById(!nameOk?"f-name":"f-phone").focus();
+    return;
+  }
   err.hidden=true;
+  var submitBtn=document.getElementById("submit-btn"),submitLabel=document.getElementById("submit-label");
+  if(submitBtn){
+    submitBtn.disabled=true;
+    submitBtn.setAttribute("aria-busy","true");
+    if(submitLabel)submitLabel.textContent="جاري فتح واتساب…";
+  }
   window.open("https://wa.me/"+PHONE+"?text="+encodeURIComponent(waText()),"_blank","noopener");
   showToast("انفتح واتساب — أرسلي الرسالة الجاهزة هناك");
-  var wrap=document.getElementById("booking-form-wrap");
-  wrap.innerHTML='<div class="sent" role="status">'+
-    '<span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span>'+
-    '<h3 class="font-display">انفتح واتساب يا جميلة</h3>'+
-    '<p>أرسلي الرسالة الجاهزة هناك وسيصل طلبك إلى شهد، وستتواصل معك قريبًا لتأكيد موعدك وتفاصيل يومك.</p>'+
-    '<button type="button" id="again">إرسال طلب آخر</button></div>';
-  document.getElementById("again").addEventListener("click",function(){location.reload()});
+  setTimeout(function(){
+    var wrap=document.getElementById("booking-form-wrap");
+    wrap.innerHTML='<div class="sent" role="status">'+
+      '<span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span>'+
+      '<h3 class="font-display">انفتح واتساب يا جميلة</h3>'+
+      '<p>أرسلي الرسالة الجاهزة هناك وسيصل طلبك إلى شهد، وستتواصل معك قريبًا لتأكيد موعدك وتفاصيل يومك.</p>'+
+      '<button type="button" id="again">إرسال طلب آخر</button></div>';
+    document.getElementById("again").addEventListener("click",function(){location.reload()});
+  },reduced?0:550);
 });
 })();
 </script>
